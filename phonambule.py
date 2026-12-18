@@ -78,6 +78,16 @@ def make_app(app_mod):
                 return True
             return super().confirm(title, message, button)
 
+        def ask(self, kind, title, message="", *rest, **named):
+            if kind == "signin":
+                title = "Connexion à Apple"
+                message = ("Apple exige un compte pour installer une app hors App Store. Ton mot de passe va "
+                           "directement à Apple : ni Phonambule ni son créateur ne le reçoivent, et il n'est pas "
+                           "enregistré. Tu peux utiliser un compte Apple créé juste pour ça.")
+            elif kind == "code":
+                title = "Code envoyé par Apple"
+            return super().ask(kind, title, message, *rest, **named)
+
         def install_run(self, c, custom):
             if not (custom or {}).get("phonambule"):
                 return super().install_run(c, custom)
