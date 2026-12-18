@@ -1,0 +1,15 @@
+Stardive
+Copyright 2026 Daniel Ou
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes iCTRL (https://github.com/OpenMinis/iCTRL), copyright its authors,
+licensed under the Apache License, Version 2.0. A modified copy is in vendor/iCTRL. The
+commit it was taken from and every change made to it are described in vendor/VENDORED.md,
+and each changed file says so in its first line. iCTRL's licence is in vendor/iCTRL/LICENSE
+and its own third-party acknowledgements are in vendor/iCTRL/NOTICE.md.
+
+Phonambule is a modified version of Stardive (commit 815b8255fb0d6743f9f96d72a867d6915a1f0058,
+https://github.com/DanielOu1208/stardive). Files outside vendor/ were changed: the application was
+renamed, and approvals, protected apps, French support and privacy settings were added.
+It is independent of, and not endorsed by, the authors of Stardive or iCTRL.
