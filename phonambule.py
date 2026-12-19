@@ -17,6 +17,17 @@ RENEW_BEFORE = 3 * 86400
 PILOT_ID, APP_ID = "io.phonambule.ictrl.uitests.xctrunner", "io.phonambule.phonambule"
 
 
+# L'app d'origine, prise chez son auteur, dans une version précise vérifiée par son empreinte.
+ORIGINAL = "https://github.com/DanielOu1208/stardive/releases/download/v0.1.0-beta.2/"
+ORIGINAL_PARTS = [
+    {"name": "Pilote d'origine", "id": "com.openminis.ictrl.uitests.xctrunner", "version": "1.0",
+     "url": ORIGINAL + "iCTRLUITests-Runner.ipa",
+     "sha256": "369b1b62318cd42f0214687c45f5cb8be397e266dfa985cb1246e3ebe5cecd2b"},
+    {"name": "Stardive", "id": "io.github.danielou1208.stardive", "version": "0.1.0",
+     "url": ORIGINAL + "Stardive.ipa",
+     "sha256": "c9201d94f8c23c51faf19b1db0ed77636def68abb8e4361d6ef20e91d9bc3c0b"}]
+
+
 def load_siboot(path):
     """Refuse toute autre version que celle qui a été relue."""
     try:
@@ -53,7 +64,7 @@ def sign_test_bundles(bundle):
     bundle.bundle_kind, bundle.sign = bundle_kind, sign_aligned
 
 
-def make_app(app_mod):
+def make_app(app_mod, original=False):
     from siboot import catalog, install, sources
     from siboot.device import jit, services
     from siboot.log import line as log
@@ -105,15 +116,25 @@ def make_app(app_mod):
             if not todo:
                 self.renew()
             self.prepare()
-            notes = ["Ouvre Phonambule et touche Parler."]
+            if original:
+                notes = ["Sur l'écran d'accueil, ouvre d'abord iCTRLUITests-Runner et accepte ses notifications.",
+                         "Ouvre ensuite Stardive, ajoute ta clé OpenRouter (roue dentée) et touche Talk.",
+                         "Une demande d'autorisation arrive : appui long dessus, puis Autoriser."]
+            else:
+                notes = ["Ouvre Phonambule et touche Parler."]
             if first:
                 notes.insert(0, "D'abord : Réglages › Général › VPN et gestion de l'appareil › ton compte Apple "
                                 "› Faire confiance.")
-            notes.append("Après un redémarrage, ou une fois par semaine, tape phonambule dans a-Shell.")
-            return {"title": "Phonambule est prêt", "notes": notes, "trust": first, "open": "phonambule-app://pret",
+            notes.append("Après un redémarrage, ou une fois par semaine, tape %s dans a-Shell."
+                         % ("phonambule stardive" if original else "phonambule"))
+            return {"title": "Stardive est prêt" if original else "Phonambule est prêt", "notes": notes, "trust": first,
+                    "open": None if original else "phonambule-app://pret",
                     "lc_certificate": None}
 
         def newest(self):
+            if original:
+                self.make_room()
+                return ORIGINAL_PARTS
             self.status("Recherche de la dernière version")
             r = sources.client().get(SITE + "/version.json")
             if not r.ok:
@@ -123,6 +144,17 @@ def make_app(app_mod):
                      "sha256": v["pilote_sha256"]},
                     {"name": "Phonambule", "id": APP_ID, "version": v["version"], "url": v["app"],
                      "sha256": v["app_sha256"]}]
+
+        def make_room(self):
+            """Un compte gratuit permet trois apps : les deux versions ne tiennent pas ensemble."""
+            ours = {e.bundle_id for e in install.installed() if e.original_id in (PILOT_ID, APP_ID)}
+            try:
+                present = {a.get("CFBundleIdentifier") for a in services.installed_apps(self.device())}
+            except Exception:
+                return
+            if ours & present:
+                raise app_mod.Failure("Supprime d'abord Phonambule et Phonambule Pilote de l'écran d'accueil, puis "
+                                      "relance. Pour les remettre plus tard, tape phonambule.")
 
         def up_to_date(self, part):
             e = next((e for e in install.installed() if e.original_id == part["id"]), None)
@@ -145,7 +177,8 @@ def make_app(app_mod):
             return dest
 
         def renew(self):
-            mine = [e for e in install.installed() if e.original_id in (PILOT_ID, APP_ID)]
+            ids = [part["id"] for part in ORIGINAL_PARTS] if original else (PILOT_ID, APP_ID)
+            mine = [e for e in install.installed() if e.original_id in ids]
             for e in mine:
                 if e.expires - time.time() < RENEW_BEFORE:
                     self.refresh(e.bundle_id)
@@ -170,8 +203,9 @@ def main():
     from siboot import app, main as siboot_main
     from siboot.sign import bundle
     sign_test_bundles(bundle)
-    app.App = make_app(app)
-    print("Phonambule va installer deux apps signées avec ton compte Apple,")
+    original = sys.argv[1:] == ["stardive"]
+    app.App = make_app(app, original)
+    print("Cette commande va installer deux apps signées avec ton compte Apple,")
     print("et des fichiers développeur d'Apple. Garde a-Shell ouvert.")
     print()
     return siboot_main.main([])
