@@ -195,7 +195,23 @@ def make_app(app_mod, original=False):
     return Phonambule
 
 
-def main():
+def newer_self(sources):
+    """Le texte de cette commande sur le site, s'il a changé. Même adresse que la ligne d'installation."""
+    try:
+        r = sources.client().get(SITE + "/phonambule.py")
+        text = r.read().decode("utf-8") if r.ok else ""
+        with open(os.path.abspath(__file__), encoding="utf-8") as f:
+            if "def load_siboot" not in text or text == f.read():
+                return None
+        compile(text, __file__, "exec")
+        with open(os.path.abspath(__file__), "w", encoding="utf-8") as f:
+            f.write(text)
+        return text
+    except Exception:
+        return None  # Sans réseau, la version présente suffit.
+
+
+def main(updated=False):
     if sys.argv[1:] in (["-h"], ["--help"]):
         print("phonambule : installe, renouvelle ou prépare Phonambule, selon ce qui manque.")
         return 0
@@ -203,7 +219,12 @@ def main():
         print("Installation incomplète. Recolle la ligne du site :")
         print("curl -fsSL %s/i | sh" % SITE)
         return 1
-    from siboot import app, main as siboot_main
+    from siboot import app, main as siboot_main, sources
+    text = None if updated else newer_self(sources)
+    if text:
+        fresh = {"__name__": "phonambule_a_jour", "__file__": os.path.abspath(__file__)}
+        exec(compile(text, __file__, "exec"), fresh)
+        return fresh["main"](updated=True)
     from siboot.sign import bundle
     sign_test_bundles(bundle)
     original = sys.argv[1:] == ["stardive"]
