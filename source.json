@@ -11,16 +11,16 @@
       "localizedDescription": "Ton iPhone bouge tout seul. Réveille-le d'un mot.",
       "iconURL": "https://felx011-7.github.io/phonambule-app/icon.png",
       "tintColor": "1b1f5e",
-      "version": "0.1.19",
-      "versionDate": "2026-12-19T12:43:46Z",
+      "version": "0.1.20",
+      "versionDate": "2026-12-19T15:35:04Z",
       "downloadURL": "https://felx011-7.github.io/phonambule-app/Phonambule.ipa",
-      "size": 3648121,
+      "size": 3648858,
       "versions": [
         {
-          "version": "0.1.19",
-          "date": "2026-12-19T12:43:46Z",
+          "version": "0.1.20",
+          "date": "2026-12-19T15:35:04Z",
           "downloadURL": "https://felx011-7.github.io/phonambule-app/Phonambule.ipa",
-          "size": 3648121,
+          "size": 3648858,
           "minOSVersion": "27.0"
         }
       ]
@@ -33,14 +33,14 @@
       "localizedDescription": "Le service qui touche l’écran. Nécessaire à Phonambule.",
       "iconURL": "https://felx011-7.github.io/phonambule-app/icon.png",
       "tintColor": "1b1f5e",
-      "version": "0.1.19",
-      "versionDate": "2026-12-19T12:43:46Z",
+      "version": "0.1.20",
+      "versionDate": "2026-12-19T15:35:04Z",
       "downloadURL": "https://felx011-7.github.io/phonambule-app/Phonambule-Pilote.ipa",
       "size": 1685958,
       "versions": [
         {
-          "version": "0.1.19",
-          "date": "2026-12-19T12:43:46Z",
+          "version": "0.1.20",
+          "date": "2026-12-19T15:35:04Z",
           "downloadURL": "https://felx011-7.github.io/phonambule-app/Phonambule-Pilote.ipa",
           "size": 1685958,
           "minOSVersion": "27.0"
