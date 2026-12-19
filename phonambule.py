@@ -111,7 +111,10 @@ def make_app(app_mod, original=False):
                     self.i["run"]["name"] = part["name"]
                     for step in self.i["run"]["steps"]:
                         step["state"] = app_mod.PENDING
-                done = super().install_run(c, self.set_custom(path))
+                # La marque reste : si une étape échoue, « Réessayer » reprend les deux apps, pas une seule.
+                chosen = self.set_custom(path)
+                chosen["phonambule"] = True
+                done = super().install_run(c, chosen)
                 first = first or done["trust"]
             if not todo:
                 self.renew()
