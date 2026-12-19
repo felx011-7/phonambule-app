@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phonambule Express</title>
+<meta name="description" content="Dis ce que tu veux, la bonne app s'ouvre avec le message ou la recherche déjà écrits. Rien à installer.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#141748;--ink:#f3f1ff;--soft:#23286f;--sun:#ffe9a8;--mute:#c3c5ec}
+*{box-sizing:border-box;min-width:0}body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:17px/1.5 Outfit,system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:24px 18px 48px;padding-top:max(24px,env(safe-area-inset-top))}
+h1{font-size:clamp(32px,9vw,42px);line-height:1.08;margin:22px 0 10px;text-wrap:balance}h2{font-size:21px;margin:0 0 6px}p{margin:0 0 14px}a{color:inherit}.mute{color:var(--mute)}
+button,.go,textarea,input{font:inherit}[hidden]{display:none!important}:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.mic{display:block;width:100%;min-height:76px;margin:22px 0 12px;border:0;border-radius:99px;background:var(--sun);color:#141748;font-weight:700;font-size:22px}
+.mic[aria-pressed=true]{background:#ff8f70}
+form{display:flex;gap:10px}input,textarea{width:100%;min-height:50px;padding:12px 16px;border:2px solid #4a50a8;border-radius:16px;background:var(--soft);color:var(--ink)}
+form button{min-height:50px;padding:0 20px;border:0;border-radius:16px;background:var(--soft);color:var(--ink);font-weight:700}
+.card{margin:24px 0;padding:20px;border-radius:22px;background:var(--soft)}textarea{display:block;margin:8px 0 14px;background:var(--bg);resize:vertical}
+.go{display:flex;align-items:center;justify-content:center;min-height:56px;padding:10px 20px;border-radius:99px;background:var(--sun);color:#141748;font-weight:700;text-decoration:none;font-size:19px}
+ul{list-style:none;padding:0;margin:10px 0 30px}li button{width:100%;min-height:48px;padding:10px 0;border:0;border-bottom:1px solid #373d8f;background:none;color:var(--ink);text-align:left}
+</style></head><body><main>
+<a href="./" style="display:inline-block;padding:10px 0;font-weight:700">Phonambule</a>
+<h1>Dis-le, l'app s'ouvre déjà prête.</h1>
+<p class="mute">Rien à installer, aucun compte. Le message ou la recherche est écrit pour toi, tu touches pour envoyer.</p>
+<button class="mic" id="mic" type="button" aria-pressed="false">Parler</button>
+<form id="form"><input id="text" aria-label="Ta demande" placeholder="Ou écris ta demande" autocomplete="off" enterkeyhint="go"><button>OK</button></form>
+<p id="state" class="mute" role="status" style="margin-top:12px"></p>
+<section class="card" id="card" hidden><h2 id="title"></h2><p id="hint" class="mute"></p>
+<textarea id="body" rows="3" aria-label="Texte, modifiable"></textarea><a class="go" id="go" rel="noreferrer"></a></section>
+<h2 style="margin-top:30px">Essaie par exemple</h2><ul id="examples"></ul>
+<h2>Ce que ça ne fait pas</h2>
+<p class="mute">Cette page ne voit pas ton écran et ne touche rien à ta place : elle ouvre l'app au bon endroit. Pour qu'il agisse vraiment dans tes apps, il faut <a href="./#installer">la version complète</a>.</p>
+<p class="mute">Ta demande reste dans cette page jusqu'à ce que tu touches le bouton, puis part seulement vers l'app choisie. Quand tu parles, c'est la dictée d'Apple qui transcrit ta voix.</p>
+</main><script>
+const enc=encodeURIComponent
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’‘]/g,"'").replace(/œ/g,'oe')
+// Sites où l'on peut arriver avec une recherche déjà faite.
+const SEARCH={
+ youtube:['YouTube',q=>'https://www.youtube.com/results?search_query='+q],spotify:['Spotify',q=>'https://open.spotify.com/search/'+q],
+ deezer:['Deezer',q=>'https://www.deezer.com/search/'+q],tiktok:['TikTok',q=>'https://www.tiktok.com/search?q='+q],
+ instagram:['Instagram',q=>'https://www.instagram.com/explore/search/keyword/?q='+q],pinterest:['Pinterest',q=>'https://www.pinterest.com/search/pins/?q='+q],
+ netflix:['Netflix',q=>'https://www.netflix.com/search?q='+q],amazon:['Amazon',q=>'https://www.amazon.fr/s?k='+q],
+ leboncoin:['Leboncoin',q=>'https://www.leboncoin.fr/recherche?text='+q],vinted:['Vinted',q=>'https://www.vinted.fr/catalog?search_text='+q],
+ wikipedia:['Wikipédia',q=>'https://fr.wikipedia.org/w/index.php?search='+q],twitter:['X',q=>'https://x.com/search?q='+q],
+ reddit:['Reddit',q=>'https://www.reddit.com/search/?q='+q],twitch:['Twitch',q=>'https://www.twitch.tv/search?term='+q],
+ 'google maps':['Google Maps',q=>'https://www.google.com/maps/search/?api=1&query='+q],plans:['Plans',q=>'https://maps.apple.com/?q='+q],
+ google:['Google',q=>'https://www.google.com/search?q='+q]}
+const ASK={chatgpt:['ChatGPT',q=>'https://chatgpt.com/?q='+q],claude:['Claude',q=>'https://claude.ai/new?q='+q],perplexity:['Perplexity',q=>'https://www.perplexity.ai/search?q='+q]}
+const OPEN={whatsapp:['WhatsApp','whatsapp://'],instagram:['Instagram','instagram://app'],snapchat:['Snapchat','snapchat://'],tiktok:['TikTok','https://www.tiktok.com/'],
+ youtube:['YouTube','https://www.youtube.com/'],spotify:['Spotify','spotify:'],netflix:['Netflix','https://www.netflix.com/'],discord:['Discord','discord://'],
+ messenger:['Messenger','fb-messenger://'],facebook:['Facebook','fb://'],telegram:['Telegram','tg://'],twitter:['X','twitter://'],waze:['Waze','waze://'],uber:['Uber','uber://'],
+ gmail:['Gmail','googlegmail://'],chatgpt:['ChatGPT','https://chatgpt.com/'],claude:['Claude','https://claude.ai/'],'google maps':['Google Maps','comgooglemaps://'],plans:['Plans','maps://'],
+ calendrier:['Calendrier','calshow://'],photos:['Photos','photos-redirect://'],notes:['Notes','mobilenotes://'],rappels:['Rappels','x-apple-reminderkit://'],musique:['Musique','music://'],
+ raccourcis:['Raccourcis','shortcuts://'],mail:['Mail','message://'],messages:['Messages','sms:'],'app store':['App Store','itms-apps://'],pinterest:['Pinterest','pinterest://'],
+ amazon:['Amazon','https://www.amazon.fr/'],google:['Google','https://www.google.com/'],vinted:['Vinted','https://www.vinted.fr/'],leboncoin:['Leboncoin','https://www.leboncoin.fr/']}
+const ALIAS=[[/\bwhat'?s ?app\b|\bwathsapp\b/g,'whatsapp'],[/\binsta\b/g,'instagram'],[/\btik tok\b/g,'tiktok'],[/\byou tube\b/g,'youtube'],[/\bchat ?g ?p ?t\b/g,'chatgpt'],[/\bsnap\b/g,'snapchat'],[/\ble bon coin\b/g,'leboncoin'],[/\bplan\b/g,'plans'],[/\bagenda\b/g,'calendrier']]
+// Garde l'orthographe dite : on cherche dans le texte simplifié, on découpe dans l'original.
+function parse(said){
+ let raw=said.trim().replace(/[’‘]/g,"'").replace(/œ/g,'oe').replace(/\s+/g,' ').replace(/[.!]+$/,'').normalize('NFC')
+ for(const [from,to] of ALIAS)raw=raw.replace(new RegExp(from.source,'gi'),to)
+ raw=raw.replace(/^(?:s'il te pla[iî]t|stp|euh|ok|alors|phonambule|bon),? /i,'').replace(/,? (?:s'il te pla[iî]t|stp)$/i,'')
+ const f=fold(raw),cut=(m,i)=>{const [a,b]=m.indices[i]||[0,0];return raw.slice(a,b).trim()}
+ const match=re=>new RegExp(re,'d').exec(f)
+ const names=o=>Object.keys(o).sort((a,b)=>b.length-a.length).join('|')
+ if(!f)return null
+ let m
+ // Question à une IA
+ const ai=names(ASK)
+ if((m=match(`^(?:demande|pose|dis|ecris) (?:une question )?(?:a|sur) (${ai})(?: une question)?(?: sur| de| si| :|,)? (.+)$`))||(m=match(`(?:^|\\b)(?:va sur|ouvre|sur|lance) (${ai}),? (?:et |puis )?(?:demande|pose|dis|ecris|cherche)(?:-lui| lui)?(?: une question)?(?: sur| de| :|,)? (.+)$`))){
+  const [name,url]=ASK[m[1]];return{title:'Demander à '+name,hint:'Ta question sera déjà écrite.',body:cut(m,2),url:b=>url(enc(b)),button:'Ouvrir '+name}}
+ // Message
+ const isSend=/\b(envoie|envoyer|ecris|ecrire|previens|dis a|reponds a|message a|sms a)\b/.test(f)
+ const channel=/\bwhatsapp\b/.test(f)?'whatsapp':/\btelegram\b/.test(f)?'telegram':/\b(e-?mail|mail|gmail|courriel)\b/.test(f)?'mail':/\b(sms|texto|imessage|message|messages)\b/.test(f)||isSend?'sms':''
+ if(isSend&&channel){
+  let t=raw
+  t=t.replace(/^(?:va sur|ouvre|lance) (?:whatsapp|telegram|messages|mail|gmail),? (?:et |puis )?/i,'').replace(/,? (?:sur|par|via|avec) (?:whatsapp|telegram|sms|texto|imessage|messages?|e-?mail|mail|gmail)\b/i,'')
+   .replace(/^(?:envoie|envoyer|[ée]cris|[ée]crire|dis|r[ée]ponds)(?:-lui)? ?/i,'').replace(/^pr[ée]viens /i,'à ').replace(/^(?:un |une |le |mon )?(?:petit )?(?:message|sms|texto|e-?mail|mail|courriel|whatsapp|telegram)\b ?/i,'')
+  let to='',body=t
+  const num=/^(?:à|a|au) ((?:\+?\d[\d .-]{7,}\d))/i.exec(t),mailTo=/^(?:à|a) (\S+@\S+\.\w+)/i.exec(t)
+  const who=num||mailTo||/^(?:à|a|au|aux) (moi-même|moi même|(?:ma |mon |mes |la |le )?[^\s,:]+(?: [A-ZÀ-Ý][^\s,:]*)*)/.exec(t)
+  if(who){to=who[1].trim();body=t.slice(who[0].length)}
+  body=body.replace(/^[\s,:]+/,'').replace(/^(?:pour (?:lui |leur )?dire (?:que |qu')?|qui dit (?:que |qu')?|disant (?:que |qu')?|que |qu'|de )/i,'').replace(/^[\s,:]+/,'')
+  body=body.charAt(0).toUpperCase()+body.slice(1)
+  const digits=num?to.replace(/[^\d+]/g,''):'',intl=digits.startsWith('+')?digits.slice(1):digits.startsWith('0')?'33'+digits.slice(1):digits
+  const pick=to&&!digits&&!mailTo?`Choisis « ${to} » dans la liste, puis envoie.`:'Relis, puis envoie depuis l’app.'
+  if(channel==='whatsapp')return{title:'Message WhatsApp',hint:pick,body,url:b=>'https://wa.me/'+intl+'?text='+enc(b),button:'Ouvrir WhatsApp'}
+  if(channel==='telegram')return{title:'Message Telegram',hint:pick,body,url:b=>'tg://msg?text='+enc(b),button:'Ouvrir Telegram'}
+  if(channel==='mail')return{title:'E-mail',hint:mailTo?'Relis, puis envoie depuis l’app.':to?`Ajoute « ${to} » comme destinataire, puis envoie.`:'Ajoute le destinataire, puis envoie.',body,url:b=>'mailto:'+(mailTo?enc(to).replace('%40','@'):'')+'?body='+enc(b),button:'Ouvrir Mail'}
+  return{title:'SMS',hint:to&&!digits?`Ajoute « ${to} » comme destinataire, puis envoie.`:'Relis, puis envoie depuis l’app.',body,url:b=>'sms:'+digits+'&body='+enc(b),button:'Ouvrir Messages'}}
+ // Appel
+ if((m=match('^(?:appelle|telephone a|appeler)(?: le)? (.+)$'))){const who=cut(m,1),d=who.replace(/[^\d+]/g,'')
+  return d.length>=2&&!/[a-z]/i.test(who)?{title:'Appeler '+who,hint:'L’iPhone demande encore confirmation.',url:()=>'tel:'+d,button:'Appeler'}
+   :{title:`Appeler ${who}`,hint:'Une page web n’a pas accès à tes contacts. Dis le numéro, ou demande à Siri : « Appelle '+who+' ».'}}
+ // Trajet
+ if((m=match("^(?:emmene-moi|amene-moi|itineraire|trajet|route|guide-moi|je veux aller|comment aller|aller|va en voiture)(?: pour aller)? (?:vers |jusqu'a |pour |a la |a l'|a |au |aux |chez )?(.+?)(?: (?:avec|sur) (waze|google maps|plans))?$"))){
+  const [n,u]={waze:['Waze',q=>'https://waze.com/ul?navigate=yes&q='+q],'google maps':['Google Maps',q=>'https://www.google.com/maps/dir/?api=1&destination='+q]}[m[2]]||['Plans',q=>'https://maps.apple.com/?daddr='+q]
+  return{title:'Itinéraire',hint:'Vérifie l’adresse.',body:cut(m,1),url:b=>u(enc(b)),button:'Ouvrir '+n}}
+ // Recherche
+ const at=names(SEARCH),verbs='(?:cherche|recherche|trouve|mets|met|joue|lance|ecoute|regarde|montre)(?:-moi| moi)?'
+ const found=(m=match(`^(?:va sur|ouvre|sur|lance) (${at}),? (?:et |puis )?${verbs} (.+)$`))?[m[1],cut(m,2)]:(m=match(`^${verbs} (.+?) (?:sur|dans) (${at})$`))?[m[2],cut(m,1)]:(m=match('^(?:cherche|recherche|trouve|google)(?:-moi| moi)? (.+)$'))?['google',cut(m,1)]:null
+ if(found){const [name,url]=SEARCH[found[0]];return{title:'Chercher sur '+name,hint:'',body:found[1],url:b=>url(enc(b)),button:'Ouvrir '+name}}
+ // Ouvrir
+ if((m=match(`^(?:ouvre|va sur|va dans|lance|demarre)(?: l'application| l'app)? (?:les |la |le |l'|mes |mon )?(${names(OPEN)})$`))){const [name,url]=OPEN[m[1]];return{title:'Ouvrir '+name,hint:'',url:()=>url,button:'Ouvrir '+name}}
+ if(/^(?:ouvre|va |lance|fais|regle|allume|eteins|active|desactive)/.test(f))return{title:'Pas possible ici',hint:'Cette page ne sait pas ouvrir ou régler ça. La version complète, oui.'}
+ return{title:'Je n’ai pas reconnu d’action',hint:'Je peux le chercher sur Google.',body:raw,url:b=>SEARCH.google[1](enc(b)),button:'Chercher sur Google'}
+}
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id);let now=null
+const link=()=>{if(now&&now.url)$('go').href=now.url($('body').value.trim())}
+function show(said){$('text').value=said;now=parse(said);$('card').hidden=!now;if(!now)return
+ $('title').textContent=now.title;$('hint').textContent=now.hint||'';$('hint').hidden=!now.hint;$('body').hidden=now.body===undefined;$('body').value=now.body||''
+ $('go').hidden=!now.url;$('go').textContent=now.button||'';link();$('card').scrollIntoView({block:'nearest'})}
+$('body').oninput=link
+$('form').onsubmit=e=>{e.preventDefault();$('text').blur();show($('text').value)}
+for(const t of ['Envoie à Julie sur WhatsApp que j’arrive dans dix minutes','Demande à ChatGPT une idée de dîner rapide','Cherche un tuto guitare sur YouTube','Emmène-moi à la gare de Lyon avec Waze']){
+ const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='« '+t+' »';b.onclick=()=>show(t);li.append(b);$('examples').append(li)}
+const R=window.SpeechRecognition||window.webkitSpeechRecognition,state=t=>$('state').textContent=t;let rec=null
+const off=()=>{rec=null;$('mic').textContent='Parler';$('mic').setAttribute('aria-pressed','false')}
+if(!R){$('mic').hidden=true;state('Ce navigateur n’écoute pas. Touche la case, puis le micro du clavier.')}
+$('mic').onclick=()=>{if(rec){rec.stop();return}
+ rec=new R();rec.lang='fr-FR';rec.interimResults=true;let heard=''
+ rec.onresult=e=>{heard=[...e.results].map(r=>r[0].transcript).join('');$('text').value=heard}
+ rec.onerror=e=>state(e.error==='not-allowed'||e.error==='service-not-allowed'?'Le micro ou la dictée est bloqué. Active Réglages › Général › Clavier › Dictée, ou écris ta demande.':'Je n’ai rien entendu. Réessaie.')
+ rec.onend=()=>{off();if(heard.trim()){state('');show(heard)}}
+ state('');$('card').hidden=true;$('mic').textContent='J’écoute… touche pour finir';$('mic').setAttribute('aria-pressed','true')
+ try{rec.start()}catch{off();state('Réessaie dans un instant.')}}
+}
+</script></body></html>
