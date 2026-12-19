@@ -64,6 +64,74 @@ def sign_test_bundles(bundle):
     bundle.bundle_kind, bundle.sign = bundle_kind, sign_aligned
 
 
+# Les textes de siboot qu'on voit pendant l'installation. Ce qui manque reste en anglais.
+FR = {
+    "Connect the VPN": "Tunnel WireGuard", "Get pairing file": "Jumelage de l'iPhone",
+    "Open the device link": "Connexion à l'iPhone", "Sign in to Apple ID": "Compte Apple",
+    "Use your imported IPA": "Téléchargement", "Sign the app": "Signature", "Install it": "Installation",
+    "Finish setup": "Dernières vérifications",
+    "Pair this iPhone": "Jumelle ton iPhone", "Start pairing": "Commencer",
+    "Tap Start pairing, then open Settings › Privacy & Security › Developer Mode.":
+        "Touche Commencer, puis ouvre Réglages › Confidentialité et sécurité › Mode développeur.",
+    "Tap Pair with siboot at the bottom.": "Tout en bas, touche l'option de jumelage avec siboot.",
+    "Enter your passcode, then siboot's code.": "Tape le code de ton iPhone, puis celui affiché par siboot.",
+    "No Developer Mode in Settings? It appears once pairing starts.":
+        "Pas de Mode développeur dans Réglages ? Il apparaît une fois le jumelage commencé.",
+    "A Picture in Picture keeps siboot running while you're in Settings, and shows the code.":
+        "Une petite fenêtre reste affichée avec le code : ne la ferme pas.",
+    "Waiting for Settings": "En attente de Réglages", "Enter the code in Settings": "Tape le code dans Réglages",
+    "Enter the new code in Settings": "Tape le nouveau code dans Réglages",
+    "Checking Wi-Fi and Loopback": "Vérification du Wi-Fi et du tunnel",
+    "Opening the device link": "Connexion à l'iPhone", "Reading the app": "Lecture de l'app", "Signing": "Signature",
+    "Packing the app": "Préparation de l'app", "Reading your developer teams": "Lecture de ton compte",
+    "Signing in with the saved sign-in": "Connexion avec la session gardée",
+    "Registering this iPhone and getting the certificate": "Enregistrement de l'iPhone chez Apple",
+    "Turn on Loopback": "Active le tunnel", "Turn on Loopback in WireGuard.": "Active Loopback dans WireGuard.",
+    "Join Wi-Fi.": "Connecte-toi au Wi-Fi.", "Join Wi-Fi": "Connecte-toi au Wi-Fi",
+    "Set up Loopback": "Configurer le tunnel",
+    "Loopback isn't on. Turn it on in WireGuard, then try again.":
+        "Le tunnel est éteint. Active Loopback dans WireGuard, puis réessaie.",
+    "No connection to the device. Join Wi-Fi and turn on Loopback in WireGuard.":
+        "Pas de connexion à l'iPhone. Il faut le Wi-Fi et Loopback activé dans WireGuard.",
+    "Close the other app": "Ferme l'autre app",
+    "Swipe SideStore and SideInstaller away in the App Switcher.": "Ferme SideStore et SideInstaller dans le multitâche.",
+    "The device stopped answering. Turn Loopback off and on, then try again.":
+        "L'iPhone ne répond plus. Désactive puis réactive Loopback dans WireGuard, et réessaie.",
+    "The device's pairing service doesn't answer. Restart the device, then try again.":
+        "L'iPhone ne répond pas. Redémarre-le, puis retape phonambule.",
+    "Tap Install again.": "Puis retape phonambule.",
+    "Developer Mode is off.": "Le mode développeur est éteint.", "Turn on Developer Mode": "Active le mode développeur",
+    "Show Developer Mode in Settings": "Afficher le mode développeur dans Réglages",
+    "Turn on Settings › Privacy & Security › Developer Mode.":
+        "Réglages › Confidentialité et sécurité › Mode développeur : active-le.",
+    "The iPhone restarts. Unlock it and tap Turn On.": "L'iPhone redémarre. Déverrouille-le et touche Activer.",
+    "Pairing cancelled.": "Jumelage annulé.", "Sign-in cancelled.": "Connexion annulée.",
+    "Out of App IDs": "Limite Apple atteinte",
+    "A free Apple ID gets 10 App IDs a week, one per app.": "Un compte Apple gratuit peut enregistrer 10 apps par semaine.",
+    "Wait for one to expire, or use another Apple ID.": "Attends quelques jours, ou utilise un autre compte Apple.",
+    "Verify the Apple ID's email": "Vérifie l'e-mail du compte Apple",
+    "Verify your email at account.apple.com.": "Confirme ton e-mail sur account.apple.com.",
+}
+
+
+def french(text):
+    if not isinstance(text, str):
+        return text
+    if text.startswith("Come back to "):
+        return "Reviens dans a-Shell mini."
+    if text.startswith("Type siboot in "):
+        return "Retape phonambule dans a-Shell mini."
+    return FR.get(text, text)
+
+
+def french_guide(guide):
+    if not isinstance(guide, dict):
+        return guide
+    action = guide.get("action")
+    return dict(guide, title=french(guide.get("title")), steps=[french(s) for s in guide.get("steps") or []],
+                action=[french(action[0])] + list(action[1:]) if action else action)
+
+
 def make_app(app_mod, original=False):
     from siboot import catalog, install, sources
     from siboot.device import jit, services
@@ -89,7 +157,16 @@ def make_app(app_mod, original=False):
                 return True
             return super().confirm(title, message, button)
 
+        def show(self, text):
+            super().show(french(text))
+
         def ask(self, kind, title, message="", *rest, **named):
+            for key in ("steps", "notes"):
+                if named.get(key):
+                    named[key] = [french(line) for line in named[key]]
+            if named.get("button"):
+                named["button"] = french(named["button"])
+            title, message = french(title), french(message)
             if kind == "signin":
                 title = "Connexion à Apple"
                 message = ("Apple exige un compte pour installer une app hors App Store. Ton mot de passe va "
@@ -100,6 +177,17 @@ def make_app(app_mod, original=False):
             return super().ask(kind, title, message, *rest, **named)
 
         def install_run(self, c, custom):
+            with self.lock:
+                for step in self.i["run"]["steps"]:
+                    step["title"] = french(step["title"])
+            try:
+                return self.install_both(c, custom)
+            except app_mod.Cancelled:
+                raise
+            except app_mod.Failure as e:
+                raise app_mod.Failure(french(str(e)), french_guide(e.guide))
+
+        def install_both(self, c, custom):
             if not (custom or {}).get("phonambule"):
                 return super().install_run(c, custom)
             wanted = self.newest()
