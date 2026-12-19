@@ -119,6 +119,9 @@ def make_app(app_mod, original=False):
             if not todo:
                 self.renew()
             self.prepare()
+            with self.lock:
+                for step in self.i["run"]["steps"]:
+                    step["state"] = app_mod.DONE  # Rien à installer : tout est déjà fait, pas en attente.
             if original:
                 notes = ["Sur l'écran d'accueil, ouvre d'abord iCTRLUITests-Runner et accepte ses notifications.",
                          "Ouvre ensuite Stardive, ajoute ta clé OpenRouter (roue dentée) et touche Talk.",
@@ -128,6 +131,8 @@ def make_app(app_mod, original=False):
             if first:
                 notes.insert(0, "D'abord : Réglages › Général › VPN et gestion de l'appareil › ton compte Apple "
                                 "› Faire confiance.")
+            if not original:
+                notes.append("Version installée : %s." % wanted[-1]["version"])
             notes.append("Après un redémarrage, ou une fois par semaine, tape %s dans a-Shell."
                          % ("phonambule stardive" if original else "phonambule"))
             return {"title": "Stardive est prêt" if original else "Phonambule est prêt", "notes": notes, "trust": first,
